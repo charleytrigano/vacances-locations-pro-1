@@ -29,6 +29,7 @@ PAGES = {
     "📈 Revenus & Pricing": "Revenus & Pricing",
     "📐 Barèmes fiscaux":    "Barèmes fiscaux",
     "👥 Utilisateurs":       "Utilisateurs",
+    "🔑 Tokens API":         "Tokens API",
     "📋 Journal":            "Journal",
     "💾 Sauvegarde":         "Sauvegarde",
     "🔧 Corrections":         "Corrections",
@@ -166,8 +167,8 @@ def sidebar() -> str:
         st.divider()
 
         # Pages admin uniquement (Villa Tobias)
-        PAGES_ADMIN_ONLY  = {"📐 Barèmes fiscaux", "👥 Utilisateurs", "📋 Journal", "💾 Sauvegarde", "🔧 Corrections"}
-        PAGES_DEMO_HIDDEN = {"🔄 Sync iCal", "📥 Import Booking", "📥 Import Airbnb", "💾 Sauvegarde", "🔧 Corrections", "👥 Utilisateurs", "📋 Journal"}
+        PAGES_ADMIN_ONLY  = {"📐 Barèmes fiscaux", "👥 Utilisateurs", "🔑 Tokens API", "📋 Journal", "💾 Sauvegarde", "🔧 Corrections"}
+        PAGES_DEMO_HIDDEN = {"🔄 Sync iCal", "📥 Import Booking", "📥 Import Airbnb", "💾 Sauvegarde", "🔧 Corrections", "👥 Utilisateurs", "🔑 Tokens API", "📋 Journal"}
 
         # Pages pour les conciergeries Pro
         PAGES_PRO = {
