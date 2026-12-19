@@ -184,25 +184,34 @@ def _show_overview(props: dict) -> None:
     else:
         st.info(f"Aucune réservation en {annee}.")
 
-    # Prochaines réservations
+    # Prochaines réservations — UN tableau PAR propriété
     st.subheader("🗓️ Prochaines réservations")
     today = date.today()
-    df_future = df[df["date_arrivee"].apply(lambda d: pd.notna(d) and d >= today)].copy()
-    df_future = df_future.sort_values("date_arrivee").head(15)
-    if df_future.empty:
+    df_future_all = df[df["date_arrivee"].apply(lambda d: pd.notna(d) and d >= today)].copy()
+
+    if df_future_all.empty:
         st.info("Pas de réservation à venir.")
     else:
-        cols = ["prop_nom", "nom_client", "date_arrivee", "date_depart", "plateforme", "ca_brut"]
-        cols = [c for c in cols if c in df_future.columns]
-        show = df_future[cols].rename(columns={
-            "prop_nom": "Propriété",
-            "nom_client": "Client",
-            "date_arrivee": "Arrivée",
-            "date_depart": "Départ",
-            "plateforme": "Plateforme",
-            "ca_brut": "CA Brut",
-        })
-        st.dataframe(show, use_container_width=True, hide_index=True)
+        # Trier les propriétés par nom pour un ordre stable
+        props_ordered = sorted(props.items(), key=lambda x: x[1])
+
+        for pid, pnom in props_ordered:
+            df_prop = df_future_all[df_future_all["propriete_id"] == pid]
+            df_prop = df_prop.sort_values("date_arrivee").head(10)
+            if df_prop.empty:
+                continue
+
+            st.markdown(f"#### 🏠 {pnom}  —  _{len(df_prop)} à venir_")
+            cols = ["nom_client", "date_arrivee", "date_depart", "plateforme", "ca_brut"]
+            cols = [c for c in cols if c in df_prop.columns]
+            show = df_prop[cols].rename(columns={
+                "nom_client": "Client",
+                "date_arrivee": "Arrivée",
+                "date_depart": "Départ",
+                "plateforme": "Plateforme",
+                "ca_brut": "CA Brut",
+            })
+            st.dataframe(show, use_container_width=True, hide_index=True)
 
 
 # ─────────────────────────────────────────────────────────
