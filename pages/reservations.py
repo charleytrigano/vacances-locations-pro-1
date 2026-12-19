@@ -109,7 +109,19 @@ def _show_kpis(df: pd.DataFrame, annee: int | None = None) -> None:
 
 
 def _show_liste():
-    df = load_reservations()
+    # Toggle pour afficher ou non les annulations (en haut, discret)
+    col_t1, col_t2 = st.columns([3, 1])
+    with col_t2:
+        afficher_annulees = st.checkbox("🚫 Afficher annulées", value=False,
+                                        key="chk_annulees",
+                                        help="Inclure les réservations annulées dans la liste")
+
+    # Chargement : par défaut sans annulations
+    if afficher_annulees:
+        df = load_reservations(include_cancelled=True)
+    else:
+        df = load_reservations()
+
     if df.empty:
         st.warning("Aucune réservation disponible.")
         return

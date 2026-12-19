@@ -11,10 +11,19 @@ CSV_PATH = Path(__file__).parent.parent / "data" / "reservations.csv"
 COLONNES_BOOL = ["paye", "sms_envoye", "post_depart_envoye"]
 
 
-def load_reservations(propriete_id: int | None = None) -> pd.DataFrame:
-    """Charge les réservations depuis Supabase ou CSV local."""
+def load_reservations(propriete_id: int | None = None,
+                      include_cancelled: bool = False) -> pd.DataFrame:
+    """Charge les réservations depuis Supabase ou CSV local.
+
+    Par défaut EXCLUT les réservations annulées (annulee=True).
+    Passer include_cancelled=True pour tout récupérer.
+    """
     if is_connected():
         try:
+            df = repo.fetch_all(propriete_id, include_cancelled=include_cancelled)
+            return _enrich(df)
+        except TypeError:
+            # Ancienne signature de fetch_all (sans include_cancelled)
             df = repo.fetch_all(propriete_id)
             return _enrich(df)
         except Exception as e:

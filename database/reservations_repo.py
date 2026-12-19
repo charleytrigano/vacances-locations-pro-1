@@ -17,13 +17,36 @@ COLONNES_BOOL  = ["paye", "sms_envoye", "post_depart_envoye"]
 # LECTURE
 # ──────────────────────────────────────────────
 
-def fetch_all(propriete_id: Optional[int] = None) -> pd.DataFrame:
-    """Récupère toutes les réservations depuis Supabase."""
+def fetch_all(propriete_id: Optional[int] = None,
+              include_cancelled: bool = False) -> pd.DataFrame:
+    """Récupère toutes les réservations depuis Supabase.
+
+    Par défaut EXCLUT les réservations annulées (annulee=True).
+    Passer include_cancelled=True pour tout récupérer (vue admin, audit).
+    """
     sb = get_supabase()
     if sb is None:
         raise ConnectionError("Supabase non configuré")
 
     query = sb.table(TABLE).select("*").order("date_arrivee")
+    if propriete_id:
+        query = query.eq("propriete_id", propriete_id)
+    if not include_cancelled:
+        # Filtrer les annulations — accepte aussi les anciennes résas sans colonne annulee
+        query = query.or_("annulee.is.null,annulee.eq.false")
+
+    result = query.execute()
+    df = pd.DataFrame(result.data)
+    return _clean_df(df)
+
+
+def fetch_cancelled(propriete_id: Optional[int] = None) -> pd.DataFrame:
+    """Récupère UNIQUEMENT les réservations annulées."""
+    sb = get_supabase()
+    if sb is None:
+        raise ConnectionError("Supabase non configuré")
+
+    query = sb.table(TABLE).select("*").eq("annulee", True).order("date_annulation", desc=True)
     if propriete_id:
         query = query.eq("propriete_id", propriete_id)
 
