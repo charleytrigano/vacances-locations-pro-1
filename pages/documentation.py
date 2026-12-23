@@ -460,38 +460,118 @@ Compare l'année de référence avec les 4 années précédentes, mois par mois 
     if section == "6. Messages & Modèles":
         st.subheader("6. Messages & Modèles")
 
-    with st.expander("📱 WhatsApp & SMS"):
+    with st.expander("🎯 Vue d'ensemble — Les 4 canaux de communication"):
         st.markdown("""
-1. Recherchez le client par nom
-2. Choisissez le modèle (chargé depuis la base de données)
-3. L'aperçu du message rempli s'affiche avec toutes les variables remplacées
-4. Cliquez « 📱 Ouvrir WhatsApp » (lien wa.me) ou « 💬 Ouvrir SMS »
+LodgePro gère 4 canaux de communication :
+
+| Canal | Pour quoi | Service | Configuration |
+|---|---|---|---|
+| 📧 **Email** | Confirmation, relances, rapports | Brevo (ex-Sendinblue) | Secret `BREVO_API_KEY` |
+| 💬 **SMS** | Rappels, check-in | Brevo SMS | Secret `BREVO_API_KEY` |
+| 🟢 **WhatsApp** | Communications client (riche) | wa.me (lien) OU Twilio (API) | Twilio optionnel |
+| 📱 **Pushover** | Notifications **admin** (nouvelles résas, arrivées) | Pushover | Secrets `PUSHOVER_API_TOKEN` + `PUSHOVER_USER_KEY` |
+
+**Tous les envois sont tracés** dans la nouvelle page **📨 Historique msgs** (admin uniquement).
 """)
 
-    with st.expander("📝 Variables disponibles dans les modèles"):
+    with st.expander("📱 Envoyer un message client (WhatsApp / SMS)"):
+        st.markdown("""
+Menu **📧 Messages** :
+
+1. Recherchez le client par nom (barre de recherche)
+2. Choisissez le modèle (chargé depuis la base de données)
+3. L'aperçu du message rempli s'affiche avec toutes les variables remplacées
+4. Cliquez « 📱 Ouvrir WhatsApp » (lien wa.me) ou « 💬 Envoyer SMS »
+
+**Mode WhatsApp lien** (`wa.me`) : WhatsApp s'ouvre avec le message pré-rempli, tu valides l'envoi toi-même. Gratuit, pas d'API requise.
+
+**Mode WhatsApp API** (Twilio) : envoi automatique en arrière-plan. Nécessite un compte Twilio (secrets `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_WHATSAPP_FROM`).
+""")
+
+    with st.expander("📝 Créer / modifier un modèle (menu 📝 Modèles msgs)"):
+        st.markdown("""
+Dans **📝 Modèles msgs** tu gères tes templates :
+
+1. Choisis le **canal** (WhatsApp / SMS)
+2. Choisis le **moment d'envoi** : confirmation, J-3, arrivée, départ, post-départ, paiement, fidélité, autre
+3. Saisis le **nom** et le **contenu** du modèle
+4. Utilise les variables entre accolades (voir la liste ci-dessous)
+5. Pour les SMS : compteur de caractères et nombre de SMS affiché en temps réel
+
+**10 modèles par défaut** ont été pré-chargés en base en décembre 2026 :
+confirmation, J-3, arrivée, départ, post-départ (demande d'avis), rappel paiement,
+offre fidélité, versions SMS courtes, etc.
+
+Tu peux les modifier à ta sauce pour y mettre tes vraies infos
+(code wifi, code porte, numéro de téléphone...).
+""")
+
+    with st.expander("📋 Variables disponibles dans les modèles"):
         variables = [
-            ("{prenom}", "Prénom du client"),
-            ("{nom}", "Nom complet"),
-            ("{date_arrivee}", "Date d'arrivée (JJ/MM/AAAA)"),
+            ("{prenom}", "Prénom du client (1er mot du nom)"),
+            ("{nom}", "Nom complet du client"),
+            ("{email}", "Email du client"),
+            ("{telephone}", "Téléphone du client"),
+            ("{pays}", "Pays du client (ex: France)"),
+            ("{drapeau}", "Drapeau du pays (ex: 🇫🇷)"),
+            ("{date_arrivee}", "Date d'arrivée (jj/mm/aaaa)"),
             ("{date_depart}", "Date de départ"),
             ("{nuitees}", "Nombre de nuits"),
-            ("{propriete}", "Nom du logement"),
-            ("{ville}", "Ville"),
             ("{plateforme}", "Airbnb, Booking..."),
             ("{numero_reservation}", "Référence réservation"),
             ("{prix_brut}", "Montant total (€)"),
-            ("{signataire}", "Signataire configuré dans la fiche propriété"),
-            ("{lien_questionnaire}", "Lien vers le questionnaire satisfaction"),
+            ("{prix_net}", "Montant net hôte (€)"),
+            ("{propriete}", "Nom du logement"),
+            ("{ville}", "Ville du logement"),
+            ("{lien_questionnaire}", "Lien questionnaire satisfaction (livre d'or)"),
+            ("{signataire}", "Signataire (configuré dans la fiche propriété)"),
         ]
         for var, desc in variables:
             st.markdown(f"- `{var}` — {desc}")
 
-    with st.expander("➕ Créer un modèle (menu 📝 Modèles msgs)"):
+    with st.expander("📨 Historique des messages envoyés (NOUVEAU)"):
         st.markdown("""
-- Saisissez le nom, le moment d'envoi et le contenu
-- Utilisez les variables entre accolades : `Bonjour {prenom}, votre séjour à {propriete}...`
-- Pour les SMS : compteur de caractères et nombre de SMS affiché en temps réel
-- **Signataire** : configurez-le dans la fiche propriété (🏠 Propriétés) puis utilisez `{signataire}` dans vos messages
+**Menu 📨 Historique msgs** (admin uniquement) — ajouté en décembre 2026.
+
+Trace **TOUS les envois** automatiquement :
+- 📧 Emails Brevo
+- 💬 SMS Brevo
+- 🟢 WhatsApp Twilio
+- 📱 Notifications Pushover (y compris celles déclenchées par Muse)
+
+**Métriques 30 derniers jours** : total par canal + échecs à surveiller.
+
+**Filtres** : canal / propriété / statut (envoyé/échec) / période (7/30/90/365 jours).
+
+**Détail d'un envoi** :
+- Date exacte, canal, moment (confirmation/J-3/etc.)
+- Destinataire (nom + email/téléphone)
+- Propriété et réservation liées
+- Statut + erreur éventuelle
+- Contenu complet (HTML rendu pour les emails, texte brut pour SMS/WhatsApp)
+
+*⚠️ Seuls les envois à partir du 23/12/2026 sont tracés. L'historique n'est pas rétroactif.*
+""")
+
+    with st.expander("📱 Notifications Pushover automatiques"):
+        st.markdown("""
+Ton app LodgePro envoie des **notifications push sur ton téléphone** pour :
+
+| Événement | Priorité | Déclenchement |
+|---|---|---|
+| 🏖️ Nouvelle réservation (via Muse ou manuelle) | Normale | Automatique |
+| 🚫 Annulation de réservation | Normale | Automatique (via Muse) |
+| 🏠 Arrivée demain (J-1) | Normale | Via cron matin |
+| 💳 Paiement manquant | Haute | Manuel ou cron |
+
+**Configuration** : installe l'app Pushover sur ton téléphone, crée ton compte sur
+https://pushover.net, récupère ton **User Key** et crée une **Application** pour avoir un
+**API Token**. Mets les 2 dans :
+- **Streamlit Secrets** (pour les envois depuis l'app)
+- **Supabase Edge Function Secrets** (pour les notifications Muse → voir expander Muse dans la section Nouveautés)
+
+**Filtrage anti-spam** : les réservations de test (`TEST_*`, `DEBUG_*`) ne déclenchent PAS
+de notification.
 """)
 
     st.divider()
