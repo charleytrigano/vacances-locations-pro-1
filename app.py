@@ -695,6 +695,8 @@ try: from pages import utilisateurs
 except: utilisateurs = None
 try: from pages import api_tokens_admin
 except: api_tokens_admin = None
+try: from pages import historique_messages
+except: historique_messages = None
 try: from pages import questionnaire
 except: questionnaire = None
 
@@ -770,6 +772,7 @@ elif page == "Documentation":      documentation.show()   if documentation   els
 elif page == "Factures":           factures.show()        if factures        else st.error("Uploadez pages/factures.py")
 elif page == "Utilisateurs":       utilisateurs.show()    if utilisateurs    else st.error("Uploadez pages/utilisateurs.py")
 elif page == "Tokens API":         api_tokens_admin.show() if api_tokens_admin else st.error("Uploadez pages/api_tokens_admin.py")
+elif page == "Historique msgs":    historique_messages.show() if historique_messages else st.error("Uploadez pages/historique_messages.py")
 elif page == "Journal":            journal.show()         if journal         else st.error("Uploadez pages/journal.py")
 elif page == "Chat":               chat.show()            if chat            else st.error("Uploadez pages/chat.py")
 elif page == "Sauvegarde":         sauvegarde.show()      if sauvegarde      else st.error("Uploadez pages/sauvegarde.py")

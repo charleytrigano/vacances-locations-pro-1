@@ -14,9 +14,34 @@ def _get_keys():
         api_token = os.environ.get("PUSHOVER_API_TOKEN", "")
     return user_key, api_token
 
-def send_notification(title: str, message: str, priority: int = 0) -> bool:
+def send_notification(title: str, message: str, priority: int = 0,
+                      moment: str = "notif_interne",
+                      propriete_id: int = None, reservation_id: int = None,
+                      envoye_par: str = "systeme") -> bool:
     user_key, api_token = _get_keys()
+
+    # Helper pour tracer l'envoi
+    def _log(statut, erreur=None):
+        try:
+            from database.envois_messages_repo import log_envoi
+            log_envoi(
+                canal="pushover",
+                destinataire_adresse=user_key or "(non configuré)",
+                destinataire_nom="Admin Pushover",
+                sujet=title,
+                contenu=message,
+                moment=moment,
+                statut=statut,
+                erreur=erreur,
+                propriete_id=propriete_id,
+                reservation_id=reservation_id,
+                envoye_par=envoye_par,
+            )
+        except Exception:
+            pass
+
     if not user_key or not api_token:
+        _log("echec", "Pushover non configuré")
         return False
     try:
         r = requests.post("https://api.pushover.net/1/messages.json", data={
@@ -26,9 +51,14 @@ def send_notification(title: str, message: str, priority: int = 0) -> bool:
             "message":  message[:1024],
             "priority": priority,
         }, timeout=10)
-        return r.status_code == 200
+        if r.status_code == 200:
+            _log("envoye")
+            return True
+        _log("echec", f"HTTP {r.status_code}: {r.text[:200]}")
+        return False
     except Exception as e:
         print(f"Pushover error: {e}")
+        _log("echec", str(e))
         return False
 
 def notify_nouvelle_reservation(nom_client, plateforme, date_arrivee,

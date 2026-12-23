@@ -22,11 +22,37 @@ def build_wa_link(telephone: str, message: str) -> str:
     return f"https://wa.me/{phone_wa}?text={quote(message)}"
 
 # ── Mode 2 : Twilio API (envoi automatique) ───────────────────────────────────
-def send_whatsapp(telephone: str, message: str) -> dict:
+def send_whatsapp(telephone: str, message: str,
+                   moment: str = "manuel", to_name: str = "",
+                   propriete_id: int = None, reservation_id: int = None,
+                   template_id: int = None, envoye_par: str = "systeme") -> dict:
+
+    def _log(statut, source_id=None, erreur=None, phone=None):
+        try:
+            from database.envois_messages_repo import log_envoi
+            log_envoi(
+                canal="whatsapp",
+                destinataire_adresse=phone or telephone,
+                destinataire_nom=to_name,
+                contenu=message,
+                moment=moment,
+                statut=statut,
+                erreur=erreur,
+                propriete_id=propriete_id,
+                reservation_id=reservation_id,
+                template_id=template_id,
+                source_id=str(source_id or ""),
+                envoye_par=envoye_par,
+            )
+        except Exception:
+            pass
+
     if not TWILIO_ACCOUNT_SID or not TWILIO_AUTH_TOKEN:
+        _log("echec", erreur="Twilio non configuré")
         return {"ok": False, "error": "Twilio non configuré"}
     phone = _clean_phone(telephone)
     if not phone:
+        _log("echec", erreur=f"Numéro invalide : {telephone}")
         return {"ok": False, "error": f"Numéro invalide : {telephone}"}
     url = f"https://api.twilio.com/2010-04-01/Accounts/{TWILIO_ACCOUNT_SID}/Messages.json"
     from_wa = TWILIO_WHATSAPP_FROM or "whatsapp:+14155238886"
@@ -40,9 +66,13 @@ def send_whatsapp(telephone: str, message: str) -> dict:
                           auth=(TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN), timeout=10)
         data = r.json()
         if r.status_code in (200, 201):
+            _log("envoye", source_id=data.get("sid"), phone=phone)
             return {"ok": True, "error": None, "sid": data.get("sid")}
-        return {"ok": False, "error": data.get("message", f"HTTP {r.status_code}"), "sid": None}
+        err = data.get("message", f"HTTP {r.status_code}")
+        _log("echec", erreur=err, phone=phone)
+        return {"ok": False, "error": err, "sid": None}
     except Exception as e:
+        _log("echec", erreur=str(e), phone=phone)
         return {"ok": False, "error": str(e), "sid": None}
 
 def _clean_phone(telephone: str) -> str:
