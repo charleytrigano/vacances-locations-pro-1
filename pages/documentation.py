@@ -582,16 +582,62 @@ de notification.
     if section == "7. Tarifs":
         st.subheader("7. Tarifs")
 
-    with st.expander("💶 Configuration des saisons"):
+    with st.expander("🎯 Vue d'ensemble"):
         st.markdown("""
-Créez des périodes tarifaires avec : nom, dates début/fin, prix/nuit, frais ménage, couleur.
+Le menu **💶 Tarifs** permet de définir la grille tarifaire de chaque propriété :
+- **Une grille par propriété** (Villa Tobias et Le Turenne ont leurs propres tarifs)
+- **Plusieurs saisons par propriété** (basse / moyenne / haute / Noël / été...)
+- **Dates précises** début/fin pour chaque saison
+- **Prix par nuit + frais de ménage** par saison
+- **Couleur** pour l'affichage visuel dans le calendrier et les diagrammes
 
-Dans « 📊 Visualisation tarifaire » :
-- Diagramme Gantt des périodes
-- **Tableau éditable** : cliquez directement sur une cellule pour modifier le prix ou les dates
-  - Dates saisies avec sélecteur calendrier (format JJ/MM/AAAA)
-  - Cliquez « 💾 Enregistrer les modifications » pour sauvegarder
-- **Calculateur** : saisissez des dates → le prix total est calculé par saison
+Les tarifs sont utilisés pour :
+- Afficher les prix suggérés dans le calendrier
+- Calculer le CA prévisionnel dans la page Revenus & Pricing
+- Proposer un prix lors de la création d'une réservation manuelle
+""")
+
+    with st.expander("💶 Créer et modifier une saison"):
+        st.markdown("""
+Dans l'onglet **➕ Nouvelle saison** :
+
+1. Choisis la **propriété**
+2. Saisis le **nom de la saison** (ex : « Haute saison été », « Noël », « Vacances Toussaint »)
+3. Choisis les **dates début et fin** (format JJ/MM/AAAA)
+4. Saisis le **prix par nuit** en euros
+5. Saisis les **frais de ménage** éventuels
+6. Choisis une **couleur** (pour la visualisation)
+7. Clique **💾 Enregistrer**
+
+**Astuce** : pour copier une saison sur plusieurs années, duplique-la en changeant juste
+l'année dans les dates.
+""")
+
+    with st.expander("📊 Visualisation tarifaire"):
+        st.markdown("""
+Dans l'onglet **📊 Visualisation tarifaire** :
+
+- **Diagramme Gantt** : voir toutes les saisons d'un coup d'œil sur une timeline
+- **Tableau éditable** : clique directement sur une cellule pour modifier
+  - Dates : sélecteur calendrier (format JJ/MM/AAAA)
+  - Prix : saisie directe
+  - Clique **💾 Enregistrer les modifications** pour sauvegarder tout d'un coup
+- **Suppression** : coche la ligne + bouton 🗑️ Supprimer
+
+**Calculateur de prix** (en bas de page) :
+- Saisis des dates d'arrivée et de départ → le prix total est calculé automatiquement
+  en tenant compte de chaque saison traversée
+- Idéal pour vérifier qu'un client paie le bon prix sur un séjour à cheval entre 2 saisons
+""")
+
+    with st.expander("📅 Bonnes pratiques"):
+        st.markdown("""
+- **Mettre à jour les tarifs chaque année** (idéalement avant janvier)
+- **Prévoir les saisons spéciales** : Noël/Jour de l'An, vacances scolaires, événements locaux
+  (festivals, congrès, fête de la musique...)
+- **Vérifier le chevauchement** : deux saisons ne doivent pas se chevaucher
+- **Prix cohérents** : utilise la page **📈 Revenus & Pricing** pour comparer tes prix
+  avec la demande historique et ajuster
 """)
 
     st.divider()
@@ -604,49 +650,110 @@ Dans « 📊 Visualisation tarifaire » :
 
     st.warning("⚠️ Les calculs sont indicatifs — consultez un expert-comptable pour votre situation réelle.")
 
+    with st.expander("🎯 Vue d'ensemble — À quoi sert cette page"):
+        st.markdown("""
+Le menu **🏛️ Fiscal LMNP** calcule automatiquement :
+- Ton CA imposable selon le régime (micro-BIC ou réel)
+- L'abattement forfaitaire applicable
+- Le revenu imposable après abattement
+- L'impôt estimé selon ta situation familiale
+- Les prélèvements sociaux (17,2%)
+- Le **net après impôt** pour comparer micro-BIC vs réel
+
+**Chaque propriété = un foyer fiscal distinct** (sauf si tu possèdes en SCI).
+
+Les calculs sont faits à partir des tes **réservations réelles** (page Réservations)
+et des **barèmes fiscaux** chargés en base (page Barèmes fiscaux).
+""")
+
     with st.expander("📊 Paramètres à configurer en haut de page"):
         st.markdown("""
 | Paramètre | Options |
 |-----------|---------|
-| Année fiscale | 2023 à 2026+ |
-| Classement | Classé / Gîte (50% depuis 2025) · Non classé (30% depuis 2025) |
-| Situation familiale | Sélecteur : célibataire, marié + enfants, parent isolé... |
-| Autres revenus | Salaires, pensions, autres BIC |
-| Filtre plateforme | Multi-sélection |
+| **Année fiscale** | 2023 à 2026 (et années suivantes si tu ajoutes les barèmes) |
+| **Classement** | Classé (meublé de tourisme) / Gîte · Non classé (location saisonnière classique) |
+| **Situation familiale** | Célibataire · Marié/pacsé · Marié + 1 enfant · Marié + 2 enfants · Parent isolé... |
+| **Autres revenus** | Salaires, pensions, autres BIC (impacte la tranche marginale) |
+| **Filtre plateforme** | Multi-sélection (Airbnb, Booking, Direct, Abritel) |
 """)
 
     with st.expander("📐 Changement LFR 2024 (revenus 2025+)"):
         st.markdown("""
+Depuis la Loi de Finances pour 2025, les seuils et abattements du micro-BIC
+ont été réduits pour les locations saisonnières :
+
 | Régime | Avant 2025 | 2025+ |
 |--------|-----------|-------|
 | Classé / Gîte | 71% — seuil 188 700 € | **50%** — seuil **77 700 €** |
 | Non classé | 50% — seuil 77 700 € | **30%** — seuil **15 000 €** |
 
-Mettez à jour le barème dans 📐 Barèmes fiscaux dès parution de la Loi de Finances.
+Ces nouveaux seuils peuvent rendre le **régime réel beaucoup plus intéressant**
+que le micro-BIC — la page Fiscal LMNP compare automatiquement les deux.
+
+Mets à jour le barème dans **📐 Barèmes fiscaux** dès parution de la Loi de Finances
+pour que les calculs restent exacts.
 """)
 
-    with st.expander("📑 Onglet Micro-BIC vs Réel — Frais déductibles"):
+    with st.expander("📑 Micro-BIC vs Réel — Frais déductibles"):
         st.markdown("""
-Sélectionnez la propriété (chaque bien = foyer fiscal distinct), puis :
+Dans l'onglet **Micro-BIC vs Réel**, sélectionne la propriété puis :
 
-**Saisie des frais** :
-- Ajoutez chaque frais avec catégorie, libellé et montant
-- La colonne « Rubrique déclaration IR » s'affiche automatiquement (Ligne 236, 240, 250...)
-- Tableau de synthèse par ligne 2033-B pour remplir votre déclaration
+**Saisie des frais déductibles** (régime réel uniquement) :
+- Ajoute chaque frais avec **catégorie**, **libellé** et **montant**
+- Catégories disponibles : Travaux, Entretien, Charges copropriété, Taxes foncières,
+  Assurances, Honoraires expertise-comptable, Intérêts d'emprunt, Amortissements, etc.
+- La colonne **« Rubrique déclaration IR »** s'affiche automatiquement
+  (Ligne 236, 240, 250... du formulaire 2033-B)
 
-**Comparaison automatique** : le tableau affiche micro-BIC vs réel avec net après impôt pour chaque régime.
+**Tableau de synthèse** par ligne 2033-B pour remplir facilement ta déclaration fiscale.
+
+**Comparaison automatique** : le tableau en bas affiche :
+- Régime micro-BIC : CA – abattement – IR – PS = net
+- Régime réel : CA – frais réels – IR – PS = net
+- **Gain net** du régime optimal : tu sais lequel choisir
+
+**Amortissements du bien immobilier** (régime réel) : à saisir en frais annuels récurrents,
+calculés sur la valeur du bien hors terrain + travaux, répartis sur 25-30 ans pour le bâti.
 """)
 
     with st.expander("📐 Mise à jour annuelle des barèmes"):
         st.markdown("""
-Menu 📐 Barèmes fiscaux → onglet « Ajouter / Modifier » :
+Menu **📐 Barèmes fiscaux** → onglet **Ajouter / Modifier** :
 
-1. Sélectionnez l'année
-2. Saisissez seuils micro-BIC, taux d'abattement, tranches IR
-3. Notez la source dans le champ dédié (ex : *LFI 2027 — JO du 30/12/2026*)
-4. Enregistrez — le tableau de bord fiscal utilise immédiatement les nouvelles valeurs
+1. Sélectionne l'**année**
+2. Saisis :
+   - **Seuils micro-BIC** (plafond annuel pour chaque régime)
+   - **Taux d'abattement** (50%, 30%, 71%, etc.)
+   - **Tranches de l'impôt sur le revenu** (seuils + taux)
+   - **Décote** et autres paramètres
+3. Note la **source** dans le champ dédié (ex : *LFI 2027 — JO du 30/12/2026*)
+4. **Enregistre** — le tableau de bord fiscal utilise immédiatement les nouvelles valeurs
 
-**Sources** : impots.gouv.fr · legifrance.gouv.fr · bofip.impots.gouv.fr
+**Barèmes déjà chargés** : 2023, 2024, 2025, 2026.
+
+**Sources officielles** :
+- impots.gouv.fr
+- legifrance.gouv.fr
+- bofip.impots.gouv.fr
+""")
+
+    with st.expander("📤 Export pour expert-comptable"):
+        st.markdown("""
+Le menu **📊 Export comptable** génère un fichier Excel prêt pour ton expert-comptable :
+
+1. Choisis la propriété et l'année
+2. Clique **🔄 Générer**
+3. Télécharge le fichier Excel
+
+Le fichier contient :
+- Récapitulatif annuel (CA, commissions, ménage, net)
+- Détail mensuel
+- Liste de toutes les réservations
+- Tableau par plateforme
+- Frais déductibles saisis
+- Calculs micro-BIC vs réel
+
+**À faire une fois par an**, avant la déclaration fiscale (avril-mai).
 """)
 
     st.divider()
@@ -657,39 +764,111 @@ Menu 📐 Barèmes fiscaux → onglet « Ajouter / Modifier » :
     if section == "9. Revenus & Pricing":
         st.subheader("9. Revenus & Pricing")
 
-    with st.expander("💡 Pricing dynamique"):
+    with st.expander("🎯 Vue d'ensemble — À quoi sert cette page"):
         st.markdown("""
-Saisissez votre prix de base → l'application calcule un prix suggéré pour chaque mois :
+Le menu **📈 Revenus & Pricing** t'aide à :
 
-| Taux occupation historique | Ajustement |
-|---------------------------|-----------|
-| > 85% | +15% |
-| > 70% | +8% |
-| 40–70% | 0% |
-| < 40% | -10% |
-| < 25% | -20% |
+1. **Optimiser tes tarifs** selon la demande historique
+2. **Anticiper ton CA** pour l'année en cours
+3. **Comparer** tes performances avec l'IA de Claude
+4. **Détecter les opportunités** de hausse de prix
 
-Les **événements locaux** (festivals, congrès, vacances...) ajoutent un % supplémentaire.
+C'est un outil **d'aide à la décision** : les chiffres restent des suggestions,
+tu décides au final d'appliquer ou non les prix proposés.
 
-Le tableau affiche : Taux occ. hist. · Rev. moy./nuit · **CA moy. mensuel** · Prix suggéré · **CA suggéré** · Variation — avec ligne TOTAL annuel.
+Les calculs s'appuient sur :
+- Tes réservations réelles (3 à 5 dernières années si disponibles)
+- Les événements locaux saisis
+- Les grilles tarifaires actuelles
 """)
 
-    with st.expander("🤖 Analyse IA (Claude)"):
+    with st.expander("💡 Pricing dynamique — Comment ça marche"):
         st.markdown("""
-Bouton « 🤖 Générer l'analyse IA » : Claude analyse votre historique, vos événements et vos concurrents pour produire :
-- Diagnostic de vos performances
-- Opportunités de hausse de prix
-- Points d'attention
-- 3 recommandations concrètes avec chiffres
+Saisis ton **prix de base** (ex : 150€/nuit) → l'application calcule un prix suggéré
+pour **chaque mois** selon le taux d'occupation historique :
+
+| Taux occupation historique | Ajustement suggéré |
+|---------------------------|-----|
+| > 85% (très forte demande) | **+15%** |
+| 70–85% (forte demande) | **+8%** |
+| 40–70% (demande normale) | **0%** |
+| 25–40% (faible demande) | **-10%** |
+| < 25% (très faible demande) | **-20%** |
+
+**Événements locaux** (festivals, congrès, vacances scolaires...) ajoutent un
+pourcentage supplémentaire — à configurer dans la page **🎪 Événements**.
+
+**Tableau de résultat** : Taux occ. historique · Revenu moyen/nuit ·
+CA moyen mensuel · Prix suggéré · CA suggéré · Variation (en % vs année précédente)
+— avec une ligne **TOTAL annuel** en bas.
+
+**À quoi ça sert** : savoir **quand monter tes prix** (juillet-août sur Villa Tobias par ex.)
+et **quand les baisser** (février-mars) pour maximiser ton CA tout en restant compétitif.
+""")
+
+    with st.expander("🤖 Analyse IA (Claude Anthropic)"):
+        st.markdown("""
+Bouton **« 🤖 Générer l'analyse IA »** en bas de la page.
+
+Claude (IA d'Anthropic) analyse :
+- Ton **historique complet** de réservations
+- Les **événements locaux** à venir
+- Les **tendances saisonnières** de ta région (Nice, Bordeaux...)
+- Les **écarts avec les prix suggérés**
+
+Et produit en 30 secondes :
+- **Diagnostic** de tes performances actuelles
+- **Opportunités** de hausse de prix identifiées (avec périodes précises)
+- **Points d'attention** (ex : chute d'occupation en mars 2027 à surveiller)
+- **3 recommandations concrètes** avec chiffres (ex : « Augmenter de 10% en juillet,
+  peut générer +1 200€ sur le trimestre »)
+
+**Note** : nécessite la configuration de la clé `ANTHROPIC_API_KEY` dans Streamlit Secrets.
+Le coût par analyse est d'environ 0.05€ (facturé par Anthropic).
 """)
 
     with st.expander("🔮 Prévisions de revenus"):
         st.markdown("""
 Pour l'année sélectionnée (12 mois complets) :
-- **CA confirmé** : réservations déjà enregistrées
-- **Projection** : moyenne des 3 dernières années pour les mois restants
-- Graphique barres + taux d'occupation + 3 lignes de seuils fiscaux
-- Tableau détail mensuel avec **ligne TOTAL**
+
+- **CA confirmé** (en bleu foncé) : réservations déjà enregistrées pour l'année
+- **Projection** (en bleu clair) : moyenne des 3 dernières années pour les mois restants
+- **CA total prévu** = confirmé + projection
+
+**Graphique barres** : mois par mois avec les 2 couleurs superposées,
++ une **courbe du taux d'occupation**,
++ **3 lignes horizontales** représentant les seuils fiscaux (15k€, 77,7k€, 188,7k€)
+  pour visualiser dans quel régime tu te situes.
+
+**Tableau détaillé** mensuel avec :
+- Mois
+- Réservations confirmées / nuitées / CA confirmé
+- Projection / taux d'occupation moyen
+- CA total prévu
+- **Ligne TOTAL** annuelle en bas
+
+**À quoi ça sert** : savoir **début d'année** si tu vas atteindre tes objectifs
+de CA, et si tu dois accentuer la promotion sur les mois faibles.
+""")
+
+    with st.expander("🎪 Lien avec les événements locaux"):
+        st.markdown("""
+La page **Revenus & Pricing** utilise les **événements** que tu saisis dans
+le menu **🎪 Événements** pour :
+
+- **Augmenter les prix suggérés** sur les périodes d'événements majeurs
+- **Signaler** à l'IA Claude les événements à considérer dans son analyse
+
+**Événements à saisir** :
+- Festivals (Nice Jazz Festival, Carnaval, Jazz à Vienne...)
+- Congrès professionnels (MIPIM, MIDEM...)
+- Vacances scolaires (toutes zones)
+- Jours fériés
+- Événements sportifs (JO 2024, Mondial...)
+
+**Impact sur le prix** : chaque événement peut avoir son propre pourcentage
+d'augmentation (ex : +30% pour Carnaval de Nice, +20% pour MIPIM, +10% pour
+vacances d'hiver).
 """)
 
     st.divider()
