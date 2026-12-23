@@ -48,6 +48,7 @@ def show():
 
     # ── Sélecteur de section ─────────────────────────────────────────────
     SECTIONS = [
+        "⭐ Nouveautés 2026 (DEC)",
         "1. Introduction",
         "2. Modules",
         "3. Réservations",
@@ -67,6 +68,168 @@ def show():
     section = st.selectbox("📑 Aller à la section", SECTIONS,
                             index=_default_idx, key="doc_section")
     st.divider()
+
+    # ─────────────────────────────────────────────────────────────────────
+    # ⭐ NOUVEAUTÉS 2026 (DÉCEMBRE)
+    # ─────────────────────────────────────────────────────────────────────
+    if section == "⭐ Nouveautés 2026 (DEC)":
+        st.subheader("⭐ Nouveautés 2026 (décembre)")
+        st.markdown("""
+Fonctionnalités ajoutées ces dernières semaines. **Cliquez sur chaque bloc pour voir le détail.**
+""")
+
+        with st.expander("🤖 Intégration Muse.ai — Import automatique des réservations", expanded=True):
+            st.markdown("""
+**Muse.ai surveille ta boîte Gmail et les extranets Airbnb/Booking, toutes les heures.**
+
+Dès qu'une nouvelle réservation arrive (ou qu'une est annulée/modifiée), Muse l'envoie
+automatiquement dans LodgePro via une API sécurisée :
+
+- Nouvelle résa → insertion automatique dans la base (colonne `source_import = 'muse'`)
+- Annulation → marquée `annulee = true` (gardée pour l'historique, exclue du dashboard)
+- Modification → mise à jour sans doublon
+
+**Gestion :** menu **🔑 Tokens API** (admin uniquement)
+- Onglet « 📋 Tokens existants » : liste des tokens actifs/révoqués
+- Onglet « ➕ Nouveau token » : créer un nouveau token (affiché 1 fois)
+- Onglet « 📊 Journal des appels » : voir tous les appels reçus (200/401/403)
+
+**Anti-doublon :** basé sur (plateforme + numero_reservation). Si Muse renvoie
+la même résa 2 fois, elle est mise à jour, pas dupliquée.
+""")
+
+        with st.expander("📱 Notifications Pushover sur ton téléphone"):
+            st.markdown("""
+À chaque nouvelle réservation reçue par Muse (ou annulation), tu reçois instantanément
+une notification sur ton téléphone via l'app Pushover :
+
+```
+🏖️ Nouvelle résa — Villa Tobias
+👤 Nom du client
+📋 Airbnb
+📅 2027-11-05 → 2027-11-08
+💶 350 € brut
+```
+
+**Filtrage automatique :** les tests (numéros commençant par `TEST_*` ou `DEBUG_*`)
+ne déclenchent PAS de notification pour éviter le spam.
+
+**Configuration :** les secrets `PUSHOVER_API_TOKEN` et `PUSHOVER_USER_KEY` sont
+stockés côté Supabase Edge Functions.
+""")
+
+        with st.expander("📨 Historique des messages envoyés"):
+            st.markdown("""
+Nouveau menu **📨 Historique msgs** (admin uniquement) qui trace **TOUS** les envois :
+
+- **Emails** (via Brevo)
+- **SMS** (via Brevo)
+- **WhatsApp** (via Twilio)
+- **Notifications Pushover**
+
+**Filtres disponibles :** canal, propriété, statut (envoyé/échec), période (7/30/90/365 jours).
+
+**Métriques automatiques :** nombre d'envois par canal sur les 30 derniers jours
++ nombre d'échecs à surveiller.
+
+**Détail d'un envoi :** destinataire, propriété liée, réservation liée, contenu
+complet (HTML rendu pour les emails), erreur éventuelle.
+
+*Seuls les envois à partir du 23/12/2026 sont tracés (historique non rétroactif).*
+""")
+
+        with st.expander("🛡️ Sauvegarde automatique quotidienne"):
+            st.markdown("""
+**Système de backup à 3 niveaux :**
+
+1. **GitHub** — ton code est versionné en continu sur `charleytrigano/vacances-locations-pro-1`
+
+2. **Supabase → GitHub Actions** — tous les jours à **3h du matin** (heure Paris),
+   un workflow exporte toutes les tables en CSV + JSON et les ZIP dans
+   `backups/YYYY-MM-DD/` sur ton repo. Rétention 30 jours.
+
+3. **Script Windows local** — `sync_lodgepro.bat` à double-cliquer pour synchroniser
+   `D:\\LODGEPRO\\Scripts github` avec GitHub. Peut être planifié dans le
+   Planificateur de tâches Windows pour tourner automatiquement.
+
+**Page dédiée :** menu **💾 Sauvegarde** avec :
+- Historique des backups auto
+- Bouton « Backup complet ZIP » instantané
+- Export table par table en CSV
+- Export complet Excel
+- Lien de téléchargement du script Windows
+
+En cas de catastrophe Supabase : tu télécharges le dernier ZIP depuis GitHub,
+tu crées une nouvelle base Supabase, tu réimportes chaque CSV → 10 minutes.
+""")
+
+        with st.expander("📊 Dashboard — 1 tableau par propriété"):
+            st.markdown("""
+**Vue d'ensemble admin améliorée :**
+- Tableau récapitulatif de toutes tes propriétés (réservations, nuitées, CA brut, prix net, taux occupation)
+- Section « 🗓️ Prochaines réservations » avec **UN tableau par propriété** (plus de mélange chronologique)
+
+**Vue propriétaire :**
+- Chaque propriétaire ne voit que **ses** réservations (via son code d'accès)
+- Si plusieurs propriétés accessibles : filtre dans la sidebar
+
+**KPIs corrigés :**
+- Taux d'occupation plafonné à 100% (plus de 215% absurde)
+- Pas de « ? » à la place des noms de propriétés
+""")
+
+        with st.expander("📋 Réservations — KPIs dynamiques + colonne Propriété"):
+            st.markdown("""
+Dans la liste des réservations :
+
+**Nouvelle colonne « 🏠 Propriété »** entre l'ID et le nom du client, pour distinguer
+visuellement Villa Tobias de Le Turenne.
+
+**10 KPIs en haut de la page**, recalculés en temps réel selon les filtres (propriété,
+année, plateforme, paiement) :
+
+- Ligne 1 : 📅 Réservations · 🌙 Nuitées · 💰 CA Brut · 💵 Prix Net · 📈 Revenu/nuit
+- Ligne 2 : 🔖 Commissions · 💳 Frais CB · 🧹 Ménage · 🏡 Taux occupation · 💶 Panier moyen
+
+**Toggle « 🚫 Afficher annulées »** en haut : par défaut masquées, cocher pour voir.
+""")
+
+        with st.expander("🔑 Codes d'accès — Rappel"):
+            st.markdown("""
+Chaque propriété a son propre code d'accès, stocké dans la colonne `mot_de_passe`
+de la table **proprietes** en base.
+
+| Type de code | Qui | Résultat |
+|---|---|---|
+| **Code admin** | Toi (propriétaire de Villa Tobias, ID 2) | Voit toutes les propriétés + pages admin |
+| **Code propriétaire** | Propriétaires individuels | Voient uniquement leur propriété |
+| **Code démo** | Prospects / tests | Mode démo particulier ou pro |
+
+**Pour consulter ou modifier un code** : connecte-toi en admin, va dans 🏠 Propriétés,
+sélectionne la propriété, modifie le champ « Mot de passe ».
+
+**Pour tester en tant que propriétaire** : déconnecte-toi, puis tape le code voulu
+sur le splash.
+
+⚠️ **Ne jamais écrire les codes en clair dans un chat, un email ou un fichier
+versionné sur GitHub.**
+""")
+
+        with st.expander("🔒 Sécurité — RLS activée"):
+            st.markdown("""
+Les 23 tables Supabase ont désormais **Row Level Security activée** :
+- Ton app utilise la clé `service_role` (qui bypass RLS) → tout continue de fonctionner normalement
+- Les clés `anon`/`publishable` ne peuvent rien lire → fuite neutralisée
+- Alerte Supabase « table accessible publiquement » résolue
+
+**Clé service_role Supabase** : stockée dans Streamlit Secrets sous `SUPABASE_KEY`.
+Format : `sb_secret_...`. **Ne JAMAIS la partager en chat ou par email.**
+
+**Rotation** : pas obligatoire. En cas de suspicion de fuite → régénérer dans
+Supabase Dashboard → Settings → API Keys.
+""")
+
+        st.divider()
 
     # ─────────────────────────────────────────────────────────────────────
     # 1. INTRODUCTION
@@ -552,6 +715,18 @@ Exécutez ces scripts dans l'ordre dans l'éditeur SQL Supabase :
          "Menu 💶 Tarifs → 📊 Visualisation tarifaire → cliquez directement dans la cellule Prix/nuit ou Date → 💾 Enregistrer."),
         ("Comment mettre à jour les barèmes fiscaux chaque année ?",
          "Menu 📐 Barèmes fiscaux → onglet Ajouter/Modifier → saisissez les nouvelles tranches IR et seuils dès publication de la LFI → Enregistrer."),
+        ("Les réservations Airbnb/Booking arrivent-elles automatiquement ?",
+         "Oui, depuis décembre 2026. Muse.ai surveille ta boîte Gmail et les extranets toutes les heures, et pousse les nouvelles réservations/annulations dans LodgePro via une API sécurisée. Tu les vois apparaître automatiquement dans 📋 Réservations avec source_import='muse'."),
+        ("Comment savoir si Muse fonctionne bien ?",
+         "Menu 🔑 Tokens API → onglet « 📊 Journal des appels ». Tu vois tous les appels API avec leur statut (200 ✅ = OK, 401/403/500 = erreur). Si pas d'appel depuis plusieurs jours alors que tu sais qu'il y a eu des réservations, dis-le à Muse pour qu'il vérifie."),
+        ("Comment voir l'historique des emails/SMS envoyés ?",
+         "Menu 📨 Historique msgs (admin uniquement). Filtres par canal (email/SMS/WhatsApp/Pushover), par propriété, par statut, par période. Tu peux voir le contenu complet de chaque message envoyé."),
+        ("Comment régénérer le token API pour Muse ?",
+         "Menu 🔑 Tokens API → révoque l'ancien (🔒) → onglet ➕ Nouveau token → crée-en un neuf → copie-colle dans le coffre sécurisé de Muse. Le token ne s'affiche qu'UNE seule fois."),
+        ("Où sont stockés les backups de la base ?",
+         "Dans ton repo GitHub, dossier `backups/YYYY-MM-DD/`. Un ZIP par jour, rétention 30 jours. Backup auto à 3h du matin. Tu peux aussi en lancer un manuellement via 💾 Sauvegarde → « Backup complet ZIP »."),
+        ("Pourquoi je ne reçois pas la notification Pushover quand Muse ajoute une résa ?",
+         "Vérifier : (1) l'app Pushover est installée sur ton téléphone et connectée ; (2) les secrets PUSHOVER_API_TOKEN et PUSHOVER_USER_KEY sont bien dans Supabase Edge Functions Secrets (pas Streamlit) ; (3) le numéro de réservation n'est pas un test (TEST_* ou DEBUG_* sont filtrés)."),
     ]
 
     for question, reponse in faqs:
