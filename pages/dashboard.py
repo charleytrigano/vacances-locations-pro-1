@@ -118,7 +118,9 @@ def _bandeau_arrivees(df: pd.DataFrame, props: dict) -> None:
         nom = r.get("nom_client", "—")
         plat = r.get("plateforme", "—")
         tel = r.get("telephone", "") or r.get("telephone_client", "") or "—"
-        st.markdown(f"• **{nom}** — {prop_nom} — {plat} — 📞 {tel}")
+        heure = r.get("heure_arrivee", "")
+        heure_str = f" — 🕐 {str(heure)[:5]}" if heure and str(heure) != "nan" else ""
+        st.markdown(f"• **{nom}** — {prop_nom} — {plat}{heure_str} — 📞 {tel}")
 
 
 # ─────────────────────────────────────────────────────────

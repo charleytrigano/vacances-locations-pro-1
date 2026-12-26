@@ -23,7 +23,8 @@ import database.reservations_repo as repo
 PLATEFORMES = ["Booking", "Airbnb", "Direct", "Abritel", "Fermeture"]
 
 COLONNES_AFFICHAGE = [
-    "id", "propriete_nom", "nom_client", "plateforme", "date_arrivee", "date_depart",
+    "id", "propriete_nom", "nom_client", "plateforme",
+    "date_arrivee", "heure_arrivee", "date_depart", "heure_depart",
     "nuitees", "prix_brut", "commissions", "prix_net",
     "menage", "taxes_sejour", "paye", "statut_paiement", "pays"
 ]
@@ -190,6 +191,8 @@ def _show_liste():
         column_config={
             "propriete_nom": st.column_config.TextColumn("🏠 Propriété", width="medium"),
             "nom_client":  st.column_config.TextColumn("Client"),
+            "heure_arrivee": st.column_config.TextColumn("H. arrivée", width="small"),
+            "heure_depart":  st.column_config.TextColumn("H. départ",  width="small"),
             "prix_brut":   st.column_config.NumberColumn("Prix brut",    format="%.2f €"),
             "prix_net":    st.column_config.NumberColumn("Prix net",     format="%.2f €"),
             "commissions": st.column_config.NumberColumn("Commissions",  format="%.2f €"),
@@ -275,6 +278,21 @@ def _show_formulaire_ajout():
                 "Date de départ *",
                 value=date.today() + timedelta(days=7)
             )
+            # Heures d'arrivée et de départ
+            from datetime import time as _time
+            col_h1, col_h2 = st.columns(2)
+            with col_h1:
+                heure_arrivee = st.time_input(
+                    "🕐 Heure d'arrivée", value=_time(16, 0),
+                    key="add_heure_arrivee",
+                    help="Heure prévue d'arrivée du client (par défaut 16h)"
+                )
+            with col_h2:
+                heure_depart = st.time_input(
+                    "🕐 Heure de départ", value=_time(11, 0),
+                    key="add_heure_depart",
+                    help="Heure prévue de départ du client (par défaut 11h)"
+                )
             numero_reservation = st.text_input("N° réservation", placeholder="Ex: 4521234567")
 
         st.divider()
@@ -318,6 +336,8 @@ def _show_formulaire_ajout():
             "plateforme":        plateforme,
             "date_arrivee":      str(date_arrivee),
             "date_depart":       str(date_depart),
+            "heure_arrivee":     heure_arrivee.strftime("%H:%M:%S") if heure_arrivee else None,
+            "heure_depart":      heure_depart.strftime("%H:%M:%S") if heure_depart else None,
             "nuitees":           nuitees,
             "prix_brut":         prix_brut,
             "commissions":       commissions,
@@ -463,6 +483,33 @@ def _show_formulaire_modifier():
                                          value=row["date_depart"].date()
                                          if hasattr(row["date_depart"], "date")
                                          else row["date_depart"])
+            # Heures d'arrivée / départ — récupérer la valeur existante (format TIME → "HH:MM:SS")
+            from datetime import time as _time
+            def _parse_heure(val, default_h: int) -> _time:
+                if val is None or val == "" or (isinstance(val, float) and pd.isna(val)):
+                    return _time(default_h, 0)
+                if isinstance(val, _time):
+                    return val
+                try:
+                    s = str(val).strip()
+                    parts = s.split(":")
+                    return _time(int(parts[0]), int(parts[1]) if len(parts) > 1 else 0)
+                except Exception:
+                    return _time(default_h, 0)
+
+            col_h1, col_h2 = st.columns(2)
+            with col_h1:
+                heure_arrivee = st.time_input(
+                    "🕐 Heure d'arrivée",
+                    value=_parse_heure(row.get("heure_arrivee"), 16),
+                    key=f"edit_heure_arrivee_{selected_id}",
+                )
+            with col_h2:
+                heure_depart = st.time_input(
+                    "🕐 Heure de départ",
+                    value=_parse_heure(row.get("heure_depart"), 11),
+                    key=f"edit_heure_depart_{selected_id}",
+                )
             numero_reservation = st.text_input(
                 "N° réservation", value=str(row.get("numero_reservation", "") or "")
             )
@@ -511,6 +558,8 @@ def _show_formulaire_modifier():
             "plateforme":        plateforme,
             "date_arrivee":      str(date_arrivee),
             "date_depart":       str(date_depart),
+            "heure_arrivee":     heure_arrivee.strftime("%H:%M:%S") if heure_arrivee else None,
+            "heure_depart":      heure_depart.strftime("%H:%M:%S") if heure_depart else None,
             "nuitees":           nuitees,
             "prix_brut":         prix_brut,
             "commissions":       commissions,
