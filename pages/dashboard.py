@@ -137,45 +137,73 @@ def _fmt_heure(val) -> str:
     return s[:5] if len(s) >= 5 else s
 
 
-def _bandeau_jour(df: pd.DataFrame, props: dict) -> None:
-    """Affiche arrivées et départs du jour en 2 colonnes."""
-    if df.empty or "date_arrivee" not in df.columns:
-        return
+def _bandeau_jour_prop(df_prop: pd.DataFrame, prop_nom: str) -> bool:
+    """Affiche arrivées et départs du jour pour UNE propriété, en 2 colonnes.
+    Retourne True si quelque chose a été affiché, False sinon (pour gérer le divider)."""
+    if df_prop.empty or "date_arrivee" not in df_prop.columns:
+        return False
 
     aujourdhui = date.today()
-    arrivees = df[df["date_arrivee"] == aujourdhui]
-    departs  = df[df["date_depart"]  == aujourdhui] if "date_depart" in df.columns else pd.DataFrame()
+    arrivees = df_prop[df_prop["date_arrivee"] == aujourdhui]
+    departs  = df_prop[df_prop["date_depart"]  == aujourdhui] if "date_depart" in df_prop.columns else pd.DataFrame()
 
-    # N'afficher le bloc que s'il y a quelque chose
     if arrivees.empty and departs.empty:
-        return
+        return False
 
-    st.markdown(f"### 📅 Aujourd'hui — {aujourdhui.strftime('%d/%m/%Y')}")
+    st.markdown(f"#### 🏠 {prop_nom}")
     col_a, col_d = st.columns(2)
 
     with col_a:
         if arrivees.empty:
-            st.info("🛬 Aucune arrivée aujourd'hui.")
+            st.caption("🛬 Aucune arrivée aujourd'hui.")
         else:
             st.success(f"🛬 **{len(arrivees)} arrivée{'s' if len(arrivees) > 1 else ''}**")
             for _, r in arrivees.sort_values("heure_arrivee", na_position="last").iterrows():
                 nom = r.get("nom_client") or "—"
                 heure = _fmt_heure(r.get("heure_arrivee"))
-                prop_nom = props.get(r.get("propriete_id"), "")
-                prop_str = f" _{prop_nom}_" if prop_nom else ""
-                st.markdown(f"🕐 **{heure}** — {nom}{prop_str}")
+                st.markdown(f"🕐 **{heure}** — {nom}")
 
     with col_d:
         if departs.empty:
-            st.info("🛫 Aucun départ aujourd'hui.")
+            st.caption("🛫 Aucun départ aujourd'hui.")
         else:
             st.warning(f"🛫 **{len(departs)} départ{'s' if len(departs) > 1 else ''}**")
             for _, r in departs.sort_values("heure_depart", na_position="last").iterrows():
                 nom = r.get("nom_client") or "—"
                 heure = _fmt_heure(r.get("heure_depart"))
-                prop_nom = props.get(r.get("propriete_id"), "")
-                prop_str = f" _{prop_nom}_" if prop_nom else ""
-                st.markdown(f"🕐 **{heure}** — {nom}{prop_str}")
+                st.markdown(f"🕐 **{heure}** — {nom}")
+
+    return True
+
+
+def _bandeau_jour(df: pd.DataFrame, props: dict) -> None:
+    """Affiche les encarts du jour par propriété. Un encart par immeuble
+    ayant au moins une arrivée ou un départ aujourd'hui."""
+    if df.empty or "date_arrivee" not in df.columns:
+        return
+
+    # Construire les encarts par propriété
+    blocs: list[tuple[int, str, pd.DataFrame]] = []
+    for pid, pnom in props.items():
+        df_p = df[df["propriete_id"] == pid]
+        blocs.append((pid, pnom, df_p))
+
+    # Vérifier s'il y a au moins 1 chose à afficher avant d'écrire le titre global
+    aujourdhui = date.today()
+    has_any = any(
+        not df_p.empty and (
+            (df_p["date_arrivee"] == aujourdhui).any() or
+            ("date_depart" in df_p.columns and (df_p["date_depart"] == aujourdhui).any())
+        )
+        for _, _, df_p in blocs
+    )
+    if not has_any:
+        return
+
+    st.markdown(f"### 📅 Aujourd'hui — {aujourdhui.strftime('%d/%m/%Y')}")
+
+    for _, pnom, df_p in blocs:
+        _bandeau_jour_prop(df_p, pnom)
 
     st.divider()
 
@@ -287,7 +315,8 @@ def _show_single_property(prop_id: int, props: dict) -> None:
         return
 
     df = df[df["propriete_id"] == prop_id].copy()
-    _bandeau_jour(df, props)
+    # En vue "une seule propriété", ne passer que celle-ci au bandeau
+    _bandeau_jour(df, {prop_id: prop_nom})
     _bandeau_arrivees(df, props)
 
     if df.empty:
