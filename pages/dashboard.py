@@ -124,6 +124,63 @@ def _bandeau_arrivees(df: pd.DataFrame, props: dict) -> None:
 
 
 # ─────────────────────────────────────────────────────────
+# Encart arrivées + départs du JOUR
+# ─────────────────────────────────────────────────────────
+
+def _fmt_heure(val) -> str:
+    """Formate une heure en HH:MM, ou '--:--' si absente."""
+    if val is None or val == "" or (isinstance(val, float) and pd.isna(val)):
+        return "--:--"
+    s = str(val)
+    if s.lower() == "nan" or s.lower() == "nat":
+        return "--:--"
+    return s[:5] if len(s) >= 5 else s
+
+
+def _bandeau_jour(df: pd.DataFrame, props: dict) -> None:
+    """Affiche arrivées et départs du jour en 2 colonnes."""
+    if df.empty or "date_arrivee" not in df.columns:
+        return
+
+    aujourdhui = date.today()
+    arrivees = df[df["date_arrivee"] == aujourdhui]
+    departs  = df[df["date_depart"]  == aujourdhui] if "date_depart" in df.columns else pd.DataFrame()
+
+    # N'afficher le bloc que s'il y a quelque chose
+    if arrivees.empty and departs.empty:
+        return
+
+    st.markdown(f"### 📅 Aujourd'hui — {aujourdhui.strftime('%d/%m/%Y')}")
+    col_a, col_d = st.columns(2)
+
+    with col_a:
+        if arrivees.empty:
+            st.info("🛬 Aucune arrivée aujourd'hui.")
+        else:
+            st.success(f"🛬 **{len(arrivees)} arrivée{'s' if len(arrivees) > 1 else ''}**")
+            for _, r in arrivees.sort_values("heure_arrivee", na_position="last").iterrows():
+                nom = r.get("nom_client") or "—"
+                heure = _fmt_heure(r.get("heure_arrivee"))
+                prop_nom = props.get(r.get("propriete_id"), "")
+                prop_str = f" _{prop_nom}_" if prop_nom else ""
+                st.markdown(f"🕐 **{heure}** — {nom}{prop_str}")
+
+    with col_d:
+        if departs.empty:
+            st.info("🛫 Aucun départ aujourd'hui.")
+        else:
+            st.warning(f"🛫 **{len(departs)} départ{'s' if len(departs) > 1 else ''}**")
+            for _, r in departs.sort_values("heure_depart", na_position="last").iterrows():
+                nom = r.get("nom_client") or "—"
+                heure = _fmt_heure(r.get("heure_depart"))
+                prop_nom = props.get(r.get("propriete_id"), "")
+                prop_str = f" _{prop_nom}_" if prop_nom else ""
+                st.markdown(f"🕐 **{heure}** — {nom}{prop_str}")
+
+    st.divider()
+
+
+# ─────────────────────────────────────────────────────────
 # Vue : tableau récapitulatif des propriétés (admin OU multi-props)
 # ─────────────────────────────────────────────────────────
 
@@ -143,6 +200,7 @@ def _show_overview(props: dict) -> None:
 
     df["prop_nom"] = df["propriete_id"].map(props).fillna("?")
 
+    _bandeau_jour(df, props)
     _bandeau_arrivees(df, props)
 
     annees = sorted(
@@ -229,6 +287,7 @@ def _show_single_property(prop_id: int, props: dict) -> None:
         return
 
     df = df[df["propriete_id"] == prop_id].copy()
+    _bandeau_jour(df, props)
     _bandeau_arrivees(df, props)
 
     if df.empty:
