@@ -294,6 +294,12 @@ def _show_formulaire_ajout():
                     help="Heure prévue de départ du client (par défaut 11h)"
                 )
             numero_reservation = st.text_input("N° réservation", placeholder="Ex: 4521234567")
+            date_prise_reservation = st.date_input(
+                "📅 Date de prise de réservation",
+                value=date.today(),
+                key="add_date_prise",
+                help="Date à laquelle le client a effectué sa réservation (pour le pace de résa)"
+            )
 
         st.divider()
         st.markdown("**💶 Finances**")
@@ -338,6 +344,7 @@ def _show_formulaire_ajout():
             "date_depart":       str(date_depart),
             "heure_arrivee":     heure_arrivee.strftime("%H:%M:%S") if heure_arrivee else None,
             "heure_depart":      heure_depart.strftime("%H:%M:%S") if heure_depart else None,
+            "date_prise_reservation": str(date_prise_reservation) if date_prise_reservation else None,
             "nuitees":           nuitees,
             "prix_brut":         prix_brut,
             "commissions":       commissions,
