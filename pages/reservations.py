@@ -80,6 +80,7 @@ def _show_kpis(df: pd.DataFrame, annee: int | None = None) -> None:
     frais_cb = _s("frais_cb")
     prix_net = _s("prix_net")
     menage = _s("menage")
+    taxes = _s("taxes_sejour")
     nuitees = int(_s("nuitees"))
     rev_nuit = prix_net / nuitees if nuitees else 0
 
@@ -100,11 +101,15 @@ def _show_kpis(df: pd.DataFrame, annee: int | None = None) -> None:
     c6.metric("🔖 Commissions", _euro(commission))
     c7.metric("💳 Frais CB", _euro(frais_cb))
     c8.metric("🧹 Ménage", _euro(menage))
-    if annee:
-        c9.metric("🏡 Taux occupation", f"{taux:.0f} %")
-    else:
-        c9.metric("🏠 Propriétés", nb_props)
+    c9.metric("🏛️ Taxes séjour", _euro(taxes))
     c10.metric("💶 Panier moyen", _euro(ca_brut / nb_res) if nb_res else "0 €")
+
+    c11, c12, _c13, _c14, _c15 = st.columns(5)
+    if annee:
+        c11.metric("🏡 Taux occupation", f"{taux:.0f} %")
+        c12.metric("🏠 Propriétés", nb_props)
+    else:
+        c11.metric("🏠 Propriétés", nb_props)
 
     st.divider()
 
