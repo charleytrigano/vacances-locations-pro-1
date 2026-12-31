@@ -396,15 +396,26 @@ def _show_formulaire_modifier():
         st.error("⛔ Connexion Supabase requise.")
         return
 
-    df = load_reservations()
+    # ─── Case à cocher : inclure les fiches annulées ───────────────────
+    col_search, col_check = st.columns([3, 2])
+    with col_search:
+        search_mod = st.text_input("🔎 Rechercher un client", placeholder="Tapez un nom...", key="mod_search")
+    with col_check:
+        afficher_annulees_mod = st.checkbox(
+            "🚫 Afficher les annulées",
+            value=False,
+            key="chk_annulees_modifier",
+            help="Inclut les réservations annulées dans le menu de sélection, "
+                 "pour pouvoir les éditer, les supprimer ou les réactiver.",
+        )
+
+    df = load_reservations(include_cancelled=afficher_annulees_mod)
     if df.empty:
         st.warning("Aucune réservation disponible.")
         return
     _autorises = list(_get_props_autorises().keys())
     df = df[df["propriete_id"].isin(_autorises)]
 
-    # Recherche par nom avant le selectbox
-    search_mod = st.text_input("🔎 Rechercher un client", placeholder="Tapez un nom...", key="mod_search")
     df_sorted = df.sort_values("date_arrivee", ascending=False)
     if search_mod:
         df_sorted = df_sorted[df_sorted["nom_client"].str.contains(search_mod, case=False, na=False)]
@@ -413,23 +424,36 @@ def _show_formulaire_modifier():
         st.info("Aucune réservation trouvée pour ce nom.")
         return
 
-    options = {
-        row["id"]: f"{row['nom_client']}  |  "
-                   f"{row['date_arrivee'].strftime('%d/%m/%Y')} → {row['date_depart'].strftime('%d/%m/%Y')}  |  "
-                   f"{row['plateforme']}"
-        for _, row in df_sorted.iterrows()
-    }
+    def _fmt_option(row) -> str:
+        base = (f"{row['nom_client']}  |  "
+                f"{row['date_arrivee'].strftime('%d/%m/%Y')} → {row['date_depart'].strftime('%d/%m/%Y')}  |  "
+                f"{row['plateforme']}")
+        if bool(row.get("annulee")):
+            base += "  |  🚫 ANNULÉE"
+        return base
+
+    options = {row["id"]: _fmt_option(row) for _, row in df_sorted.iterrows()}
 
     selected_id = st.selectbox(
         "Choisir une réservation",
         options=list(options.keys()),
-        format_func=lambda x: options[x]
+        format_func=lambda x: options[x],
+        key="mod_selected_id",
     )
 
     if selected_id is None:
         return
 
     row = df[df["id"] == selected_id].iloc[0]
+    is_annulee = bool(row.get("annulee"))
+
+    # Bandeau explicite quand on édite une fiche annulée
+    if is_annulee:
+        st.warning(
+            f"⚠️ Cette réservation est **ANNULÉE** (id #{selected_id}). "
+            f"Numéro réservé : `{row.get('numero_reservation') or '(aucun)'}`. "
+            "Tu peux la modifier, la réactiver ou la supprimer définitivement."
+        )
 
     st.divider()
 
@@ -537,13 +561,57 @@ def _show_formulaire_modifier():
             prix_net_calc = max(0, prix_brut - commissions - frais_cb)
             st.metric("Prix net calculé", f"{prix_net_calc:.2f} €")
 
-        col_btn1, col_btn2 = st.columns(2)
-        with col_btn1:
-            submitted = st.form_submit_button("💾 Enregistrer les modifications",
-                                              type="primary", use_container_width=True)
-        with col_btn2:
-            supprimer = st.form_submit_button("🗑️ Supprimer cette réservation",
-                                              use_container_width=True)
+        # Ligne de boutons : variable selon le statut
+        if is_annulee:
+            col_btn1, col_btn2, col_btn3 = st.columns(3)
+            with col_btn1:
+                submitted = st.form_submit_button("💾 Enregistrer", type="primary",
+                                                  use_container_width=True)
+            with col_btn2:
+                reactiver = st.form_submit_button("♻️ Réactiver", use_container_width=True,
+                                                  help="Lève le statut annulée pour cette fiche")
+            with col_btn3:
+                demande_suppression = st.form_submit_button("🗑️ Supprimer définitivement",
+                                                            use_container_width=True)
+        else:
+            col_btn1, col_btn2 = st.columns(2)
+            with col_btn1:
+                submitted = st.form_submit_button("💾 Enregistrer les modifications",
+                                                  type="primary", use_container_width=True)
+            with col_btn2:
+                demande_suppression = st.form_submit_button("🗑️ Supprimer cette réservation",
+                                                            use_container_width=True)
+            reactiver = False
+
+    # ─── Helper : interpréter les erreurs Postgres ────────────────────────
+    def _format_db_error(e: Exception) -> str:
+        """Rend les erreurs DB plus lisibles, en particulier le duplicate key."""
+        msg = str(e)
+        if "duplicate key" in msg.lower() or "23505" in msg:
+            # Tenter d'identifier le numéro et la plateforme en conflit
+            import re
+            num_match = re.search(r"\(([^,]+),\s*([^)]+)\)=\(([^,]+),\s*([^)]+)\)", msg)
+            if num_match:
+                plat = num_match.group(4)
+                num = num_match.group(3)
+                # Chercher la fiche qui possède déjà ce numéro
+                try:
+                    df_all = load_reservations(include_cancelled=True)
+                    conflits = df_all[(df_all["plateforme"] == plat) &
+                                      (df_all["numero_reservation"] == num)]
+                    if not conflits.empty:
+                        c = conflits.iloc[0]
+                        statut = "🚫 ANNULÉE" if bool(c.get("annulee")) else "active"
+                        return (f"❌ Le numéro **{num}** ({plat}) est déjà pris par la fiche "
+                                f"**#{c['id']}** — *{c['nom_client']}* ({statut}, "
+                                f"{c['date_arrivee'].strftime('%d/%m/%Y')} → "
+                                f"{c['date_depart'].strftime('%d/%m/%Y')}).\n\n"
+                                f"👉 Coche « Afficher les annulées » et supprime ou renomme la fiche "
+                                f"#{c['id']}, puis réessaie.")
+                except Exception:
+                    pass
+            return f"❌ Ce numéro de réservation est déjà utilisé par une autre fiche (contrainte unique). Détails : {msg}"
+        return f"Erreur : {msg}"
 
     if submitted:
         if date_depart <= date_arrivee:
@@ -584,15 +652,55 @@ def _show_formulaire_modifier():
             st.success(f"✅ Réservation #{selected_id} mise à jour !")
             st.rerun()
         except Exception as e:
-            st.error(f"Erreur : {e}")
+            st.error(_format_db_error(e))
 
-    if supprimer:
+    if reactiver:
         try:
-            repo.delete_reservation(selected_id)
-            st.success(f"🗑️ Réservation #{selected_id} supprimée.")
+            repo.update_reservation(selected_id, {
+                "annulee": False,
+                "date_annulation": None,
+                "motif_annulation": None,
+            })
+            st.success(f"♻️ Réservation #{selected_id} réactivée (statut annulée levé).")
             st.rerun()
         except Exception as e:
-            st.error(f"Erreur : {e}")
+            st.error(_format_db_error(e))
+
+    # ─── Suppression avec confirmation explicite (hors form) ──────────────
+    if demande_suppression:
+        st.session_state["confirm_delete_id"] = selected_id
+
+    if st.session_state.get("confirm_delete_id") == selected_id:
+        with st.container(border=True):
+            st.error("⚠️ **Confirmer la suppression définitive**")
+            st.markdown(
+                f"- **id** : #{selected_id}\n"
+                f"- **Client** : {row.get('nom_client', '—')}\n"
+                f"- **Dates** : {row['date_arrivee'].strftime('%d/%m/%Y')} → "
+                f"{row['date_depart'].strftime('%d/%m/%Y')}\n"
+                f"- **Plateforme** : {row.get('plateforme', '—')}\n"
+                f"- **Numéro de réservation** : `{row.get('numero_reservation') or '(aucun)'}`\n"
+                f"- **Statut** : {'🚫 annulée' if is_annulee else '✅ active'}\n\n"
+                "Cette action est **irréversible**. La fiche sera supprimée de la base, "
+                "et son numéro de réservation sera libéré."
+            )
+            col_ok, col_annul = st.columns(2)
+            with col_ok:
+                if st.button("✅ Oui, supprimer définitivement",
+                             type="primary", use_container_width=True,
+                             key=f"confirm_del_yes_{selected_id}"):
+                    try:
+                        repo.delete_reservation(selected_id)
+                        st.session_state.pop("confirm_delete_id", None)
+                        st.success(f"🗑️ Réservation #{selected_id} supprimée.")
+                        st.rerun()
+                    except Exception as e:
+                        st.error(_format_db_error(e))
+            with col_annul:
+                if st.button("❌ Annuler", use_container_width=True,
+                             key=f"confirm_del_no_{selected_id}"):
+                    st.session_state.pop("confirm_delete_id", None)
+                    st.rerun()
 
 
 # ──────────────────────────────────────────────────────────────────────────────
