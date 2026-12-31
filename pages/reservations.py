@@ -220,28 +220,53 @@ def _show_formulaire_ajout():
         st.error("⛔ Connexion Supabase requise pour ajouter une réservation.")
         return
 
-    # ── Téléphone hors formulaire → pays temps réel ─────────────────────
-    _tel_pre = st.text_input("📞 Téléphone", placeholder="+33 6 12 34 56 78",
-                              key="res_tel_pre")
+    # ── Téléphone + Pays HORS formulaire (détection temps réel) ─────────
+    # Un seul champ par info : plus besoin de saisir deux fois.
+    st.markdown("**📞 Contact**")
+    col_tel, col_pays = st.columns([3, 2])
+
+    with col_tel:
+        _tel_val = st.text_input(
+            "Téléphone", key="add_tel",
+            placeholder="+33 6 12 34 56 78",
+        )
+
     try:
         from services.indicatifs_service import detect_pays as _dp
-        _det = _dp(_tel_pre) if _tel_pre else None
-    except:
+        _det = _dp(_tel_val) if _tel_val else None
+    except Exception:
         _det = None
 
-    if _det:
-        _iso = _det[1].lower()  # code ISO ex: "fr", "us", "gb"
-        _pays_nom = _det[0]
-        st.markdown(
-            f"<div style='padding:8px 16px;border-radius:8px;font-size:15px;font-weight:600;"
-            f"border:2px solid #1565C0;display:inline-flex;align-items:center;gap:10px;margin-bottom:8px'>"
-            f"<img src='https://flagcdn.com/24x18/{_iso}.png' width='24' height='18' "
-            f"style='border-radius:2px;vertical-align:middle'> {_pays_nom}</div>",
-            unsafe_allow_html=True
+    _pays_detecte = _det[0] if _det else ""
+
+    # Quand le téléphone a changé, re-synchroniser le pays depuis la détection
+    _last_tel = st.session_state.get("_add_last_tel_seen")
+    if _tel_val != _last_tel:
+        st.session_state["_add_last_tel_seen"] = _tel_val
+        if _pays_detecte:
+            st.session_state["add_pays"] = _pays_detecte
+        elif not _tel_val:
+            st.session_state["add_pays"] = ""
+
+    with col_pays:
+        _pays_input = st.text_input(
+            "Pays", key="add_pays",
+            placeholder="Détecté depuis l'indicatif",
+            help="Rempli automatiquement d'après l'indicatif. Tu peux l'écraser à la main.",
         )
-    elif _tel_pre:
-        st.caption("Indicatif non reconnu — pays non détecté")
-    
+
+    if _det:
+        _iso = _det[1].lower()
+        st.markdown(
+            f"<div style='padding:6px 12px;border-radius:6px;font-size:13px;"
+            f"background:#E3F2FD;display:inline-flex;align-items:center;gap:8px;margin:4px 0 0 0'>"
+            f"<img src='https://flagcdn.com/20x15/{_iso}.png' width='20' height='15' "
+            f"style='border-radius:2px'> <em>{_det[0]} détecté depuis l'indicatif</em></div>",
+            unsafe_allow_html=True,
+        )
+    elif _tel_val:
+        st.caption("ℹ️ Indicatif non reconnu — saisis le pays manuellement si besoin")
+
     st.divider()
 
     with st.form("form_ajout", clear_on_submit=True):
@@ -251,19 +276,11 @@ def _show_formulaire_ajout():
             st.markdown("**👤 Client**")
             nom_client  = st.text_input("Nom du client *", placeholder="Ex: DUPONT Jean")
             email       = st.text_input("Email", placeholder="jean@email.com")
-            telephone   = st.text_input("Téléphone",
-                                        value=st.session_state.get("res_tel_pre",""),
-                                        placeholder="+33 6 00 00 00 00")
-            # Pays détecté automatiquement
-            _pays_val = st.session_state.get("res_pays_pre","")
-            if _pays_val and "🇫🇷" in _pays_val or any(c for c in _pays_val if ord(c)>127):
-                # Enlever l'emoji pour la valeur stockée
-                import re as _re
-                _pays_val_clean = _re.sub(r'[^-À-ɏ ]+', '', _pays_val).strip()
-            else:
-                _pays_val_clean = _pays_val
-            pays = st.text_input("Pays", value=_pays_val_clean,
-                                  placeholder="France")
+            # Téléphone + Pays déjà saisis plus haut (hors form) — rappel visuel
+            telephone = st.session_state.get("add_tel", "")
+            pays = st.session_state.get("add_pays", "")
+            st.caption(f"📞 Téléphone : **{telephone or '(non saisi plus haut)'}**")
+            st.caption(f"🌍 Pays : **{pays or '(non saisi plus haut)'}**")
 
         with col2:
             st.markdown("**🏠 Séjour**")
@@ -366,6 +383,9 @@ def _show_formulaire_ajout():
             result = repo.insert_reservation(data)
             st.success(f"✅ Réservation ajoutée ! (ID: {result.get('id', '—')})")
             st.balloons()
+            # Réinitialiser les champs téléphone + pays (hors form)
+            for _k in ("add_tel", "add_pays", "_add_last_tel_seen"):
+                st.session_state.pop(_k, None)
             # Notification push
             try:
                 from services.pushover_service import notify_nouvelle_reservation
