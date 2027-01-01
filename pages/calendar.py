@@ -115,7 +115,7 @@ def show():
         if df_year.empty:
             st.warning("Aucune réservation pour ces filtres.")
         else:
-            _show_google_calendar(df_year, annee, mois)
+            _show_google_calendar(df_year, annee, mois, prop_choix, props)
             _show_month_summary(df_year, annee, mois, props=props)
 
     elif "🗓️ Semaine" in vue:
@@ -138,7 +138,8 @@ def show():
 # VUE MOIS (Google Calendar style)
 # ──────────────────────────────────────────────────────────────────────────────
 
-def _show_google_calendar(df: pd.DataFrame, annee: int, mois: int):
+def _show_google_calendar(df: pd.DataFrame, annee: int, mois: int,
+                          prop_choix: int = 0, props: dict | None = None):
     st.subheader(f"📅 {MOIS_FR[mois]} {annee}")
 
     df = df.copy()
@@ -164,12 +165,47 @@ def _show_google_calendar(df: pd.DataFrame, annee: int, mois: int):
                 resa_jour.append(row)
         plateau.append((current, resa_jour))
 
+    # ─── Tarifs configurés (pastille prix / nuit par jour) ───────────────
+    from services.tarif_service import get_tarifs
+    props = props or {}
+    prop_ids_pour_tarifs = ([prop_choix] if prop_choix and prop_choix != 0
+                             else list(props.keys()))
+    tarifs_par_prop = {pid: get_tarifs(pid) for pid in prop_ids_pour_tarifs}
+
+    def _find_tarif_for_day(d: ddate, tarifs: list[dict]):
+        for t in tarifs:
+            try:
+                db = t.get("date_debut")
+                df_ = t.get("date_fin")
+                db_d = db if isinstance(db, ddate) else ddate.fromisoformat(str(db)[:10])
+                df_d = df_ if isinstance(df_, ddate) else ddate.fromisoformat(str(df_)[:10])
+                if db_d <= d <= df_d:
+                    return t
+            except Exception:
+                continue
+        return None
+
+    tarifs_par_jour: list[list[dict]] = []
+    for j in plateau:
+        current = j[0]
+        rows = []
+        for pid in prop_ids_pour_tarifs:
+            t = _find_tarif_for_day(current, tarifs_par_prop.get(pid) or [])
+            if t:
+                rows.append({
+                    "propriete": props.get(pid, f"Prop {pid}"),
+                    "prix":      float(t.get("prix_nuit") or 0),
+                    "couleur":   t.get("couleur", "#90CAF9"),
+                })
+        tarifs_par_jour.append(rows)
+
     mois_fr_json   = json.dumps(MOIS_FR)
     jours_fr_json  = json.dumps(JOURS_FR)
     couleurs_json  = json.dumps(COULEURS)
     plateau_json   = json.dumps([
         {
             "date": str(j[0]),
+            "tarifs": tarifs_par_jour[idx],
             "reservations": [
                 {
                     "client":     r.get("nom_client", "-"),
@@ -184,7 +220,7 @@ def _show_google_calendar(df: pd.DataFrame, annee: int, mois: int):
                 for r in j[1]
             ]
         }
-        for j in plateau
+        for idx, j in enumerate(plateau)
     ])
 
     first_dow = premier_jour.weekday()  # 0=lundi
@@ -253,6 +289,16 @@ PLATEAU.forEach(day => {{
   cell.className = 'cal-cell' + (day.date === today ? ' today' : '');
 
   let html = `<div class='cal-day-num'>${{day.date.slice(8)}}</div>`;
+
+  // Pastille(s) prix net / nuit en haut à droite
+  if (day.tarifs && day.tarifs.length > 0) {{
+    let pastilles = '';
+    day.tarifs.forEach(t => {{
+      const label = day.tarifs.length > 1 ? `${{t.propriete.slice(0,1)}}:${{t.prix.toFixed(0)}}€` : `${{t.prix.toFixed(0)}}€`;
+      pastilles += `<span title="${{t.propriete}} — ${{t.prix.toFixed(2)}} € net / nuit" style="background:${{t.couleur}};color:#111;padding:1px 6px;border-radius:9px;font-size:10px;font-weight:700;line-height:14px;box-shadow:0 1px 2px rgba(0,0,0,.2)">${{label}}</span>`;
+    }});
+    html += `<div style="position:absolute;top:4px;right:4px;display:flex;gap:2px;flex-wrap:wrap;max-width:60%;justify-content:flex-end">${{pastilles}}</div>`;
+  }}
 
   day.reservations.forEach(r => {{
     const isArr = r.arrivee === day.date;
