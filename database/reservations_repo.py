@@ -23,20 +23,37 @@ def fetch_all(propriete_id: Optional[int] = None,
 
     Par défaut EXCLUT les réservations annulées (annulee=True).
     Passer include_cancelled=True pour tout récupérer (vue admin, audit).
+
+    PAGINATION : Supabase limite les requêtes à 1000 lignes par défaut
+    (config db-max-rows côté projet). On pagine manuellement par tranches
+    de 1000 pour récupérer l'ensemble des résas, quel que soit le volume.
     """
     sb = get_supabase()
     if sb is None:
         raise ConnectionError("Supabase non configuré")
 
-    query = sb.table(TABLE).select("*").order("date_arrivee")
-    if propriete_id:
-        query = query.eq("propriete_id", propriete_id)
-    if not include_cancelled:
-        # Filtrer les annulations — accepte aussi les anciennes résas sans colonne annulee
-        query = query.or_("annulee.is.null,annulee.eq.false")
+    CHUNK = 1000
+    all_rows: list[dict] = []
+    offset = 0
+    while True:
+        query = sb.table(TABLE).select("*").order("date_arrivee")
+        if propriete_id:
+            query = query.eq("propriete_id", propriete_id)
+        if not include_cancelled:
+            # Filtrer les annulations — accepte aussi les anciennes résas sans colonne annulee
+            query = query.or_("annulee.is.null,annulee.eq.false")
+        # .range() fait une pagination REST sur PostgREST
+        query = query.range(offset, offset + CHUNK - 1)
+        result = query.execute()
+        rows = result.data or []
+        all_rows.extend(rows)
+        if len(rows) < CHUNK:
+            break
+        offset += CHUNK
+        if offset > 100_000:  # garde-fou
+            break
 
-    result = query.execute()
-    df = pd.DataFrame(result.data)
+    df = pd.DataFrame(all_rows)
     return _clean_df(df)
 
 
