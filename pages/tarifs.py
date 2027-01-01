@@ -82,28 +82,84 @@ def _show_config(prop_id: int, prop_nom: str, props: dict):
                  "date_debut": f"{annee}-12-24", "date_fin": f"{annee+1}-01-06",
                  "prix_nuit": 160, "prix_menage": 90, "couleur": "#EF9A9A"},
             ]
+            errs = []
             for d in defaults:
-                save_tarif(d)
-            st.success("✅ Tarifs initialisés !")
-            st.rerun()
+                ok, msg = save_tarif(d)
+                if not ok:
+                    errs.append(msg)
+            if errs:
+                st.error(f"Erreur d'initialisation : {errs[0]}")
+            else:
+                st.success("✅ Tarifs initialisés !")
+                st.rerun()
 
     # ── Affichage tarifs existants ────────────────────────────────────────
     if tarifs:
         st.markdown(f"**{len(tarifs)} période(s) configurée(s)**")
         for t in tarifs:
             col1, col2, col3, col4, col5, col6 = st.columns([3, 2, 2, 1.5, 1.5, 0.8])
+            nom_aff = t.get("nom") or t.get("nom_saison") or "(sans nom)"
             col1.markdown(
                 f"<span style='background:{t.get('couleur','#90CAF9')};padding:3px 10px;"
-                f"border-radius:12px;font-weight:bold;font-size:13px'>{t['nom']}</span>",
+                f"border-radius:12px;font-weight:bold;font-size:13px'>{nom_aff}</span>",
                 unsafe_allow_html=True
             )
             col2.write(f"📅 {t['date_debut']} → {t['date_fin']}")
-            col3.write(f"🌙 **{t['prix_nuit']:.0f} €**/nuit")
-            col4.write(f"🧹 {t['prix_menage']:.0f} €")
+            col3.write(f"🌙 **{float(t.get('prix_nuit') or 0):.0f} €**/nuit")
+            col4.write(f"🧹 {float(t.get('prix_menage') or 0):.0f} €")
             col5.write("")
             if col6.button("🗑️", key=f"del_tarif_{t['id']}", help="Supprimer"):
                 delete_tarif(t["id"])
                 st.rerun()
+
+        st.divider()
+
+        # ── Tableau Excel récapitulatif ───────────────────────────────────
+        st.markdown("### 📊 Tableau récapitulatif")
+        import pandas as pd
+        df_tarifs = pd.DataFrame([
+            {
+                "Période":            t.get("nom") or t.get("nom_saison") or "",
+                "Début":              t.get("date_debut"),
+                "Fin":                t.get("date_fin"),
+                "Prix net / nuit":    float(t.get("prix_nuit") or 0),
+                "Frais ménage":       float(t.get("prix_menage") or 0),
+                "Couleur":            t.get("couleur", "#90CAF9"),
+            }
+            for t in tarifs
+        ])
+        try:
+            df_tarifs["_tri"] = pd.to_datetime(df_tarifs["Début"], errors="coerce")
+            df_tarifs = df_tarifs.sort_values("_tri").drop(columns=["_tri"])
+        except Exception:
+            pass
+
+        st.dataframe(
+            df_tarifs,
+            use_container_width=True,
+            hide_index=True,
+            column_config={
+                "Prix net / nuit":  st.column_config.NumberColumn(format="%.2f €"),
+                "Frais ménage":     st.column_config.NumberColumn(format="%.2f €"),
+                "Début":            st.column_config.DateColumn(format="DD/MM/YYYY"),
+                "Fin":              st.column_config.DateColumn(format="DD/MM/YYYY"),
+            },
+        )
+
+        # Totaux synthétiques
+        col_s1, col_s2, col_s3 = st.columns(3)
+        col_s1.metric("📆 Périodes", len(df_tarifs))
+        col_s2.metric("🌙 Prix moyen / nuit", f"{df_tarifs['Prix net / nuit'].mean():.0f} €")
+        col_s3.metric("🧹 Ménage moyen", f"{df_tarifs['Frais ménage'].mean():.0f} €")
+
+        # Export CSV pour Excel
+        csv_bytes = df_tarifs.to_csv(index=False, sep=";").encode("utf-8-sig")
+        st.download_button(
+            "📥 Exporter en CSV (Excel)",
+            data=csv_bytes,
+            file_name=f"tarifs_{prop_nom.replace(' ', '_')}.csv",
+            mime="text/csv",
+        )
 
         st.divider()
 
@@ -113,7 +169,12 @@ def _show_config(prop_id: int, prop_nom: str, props: dict):
         c1, c2 = st.columns(2)
         with c1:
             nom = st.text_input("Nom de la période", placeholder="Ex: Haute saison été 2026", key="t_nom")
-            prix_nuit = st.number_input("Prix / nuit (€)", min_value=0.0, value=100.0, step=5.0, key="t_prix")
+            prix_nuit = st.number_input(
+                "Prix NET / nuit (€) — hors ménage",
+                min_value=0.0, value=100.0, step=5.0, key="t_prix",
+                help="Prix net que vous voulez recevoir par nuit, hors frais de ménage. "
+                     "Le ménage est saisi séparément à droite.",
+            )
         with c2:
             prix_menage = st.number_input("Frais ménage (€)", min_value=0.0, value=70.0, step=5.0, key="t_menage")
             couleur = st.selectbox("Couleur", COULEURS_SAISON, key="t_couleur",
@@ -133,9 +194,10 @@ def _show_config(prop_id: int, prop_nom: str, props: dict):
             elif not is_connected():
                 st.error("Supabase non connecté.")
             else:
-                ok = save_tarif({
+                ok, msg = save_tarif({
                     "propriete_id": prop_id,
                     "nom": nom,
+                    "nom_saison": nom,       # compat ancienne colonne
                     "date_debut": date_debut.isoformat(),
                     "date_fin": date_fin.isoformat(),
                     "prix_nuit": prix_nuit,
@@ -146,7 +208,7 @@ def _show_config(prop_id: int, prop_nom: str, props: dict):
                     st.success(f"✅ Période '{nom}' enregistrée !")
                     st.rerun()
                 else:
-                    st.error("Erreur lors de l'enregistrement.")
+                    st.error(f"❌ Erreur lors de l'enregistrement : {msg}")
 
 
 # ─────────────────────────────────────────────────────────────────────────────

@@ -6,7 +6,7 @@ import pandas as pd
 from datetime import date, timedelta
 from database.supabase_client import get_supabase, is_connected
 
-TABLE = "tarifs_saison"
+TABLE = "tarifs"
 
 # Tarifs par défaut si aucune config en base
 TARIFS_DEFAUT = [
@@ -31,19 +31,21 @@ def get_tarifs(propriete_id: int) -> list[dict]:
         return []
 
 
-def save_tarif(data: dict) -> bool:
+def save_tarif(data: dict) -> tuple[bool, str]:
+    """Retourne (ok, message). En cas d'erreur, message contient le détail Postgres."""
     if not is_connected():
-        return False
+        return False, "Supabase non connecté."
     try:
         sb = get_supabase()
         if data.get("id"):
             sb.table(TABLE).update(data).eq("id", data["id"]).execute()
         else:
             sb.table(TABLE).insert(data).execute()
-        return True
+        return True, ""
     except Exception as e:
-        print(f"[TarifService] save: {e}")
-        return False
+        msg = str(e)
+        print(f"[TarifService] save: {msg}")
+        return False, msg
 
 
 def delete_tarif(tarif_id: int) -> bool:
