@@ -18,16 +18,43 @@ TARIFS_DEFAUT = [
 ]
 
 
-def get_tarifs(propriete_id: int) -> list[dict]:
-    """Récupère les tarifs Supabase ou retourne liste vide."""
+def get_tarifs(propriete_id: int, inclure_inactifs: bool = False) -> list[dict]:
+    """Récupère les tarifs actifs Supabase (ou tous si inclure_inactifs=True)."""
     if not is_connected():
         return []
     try:
         sb = get_supabase()
-        res = sb.table(TABLE).select("*").eq("propriete_id", propriete_id).order("date_debut").execute()
+        q = sb.table(TABLE).select("*").eq("propriete_id", propriete_id)
+        if not inclure_inactifs:
+            # Tolère les anciennes lignes sans colonne "actif" (trait NULL comme actif)
+            q = q.or_("actif.is.null,actif.eq.true")
+        res = q.order("date_debut").execute()
         return res.data or []
     except Exception as e:
-        print(f"[TarifService] {e}")
+        print(f"[TarifService] get_tarifs: {e}")
+        return []
+
+
+def get_tarifs_historique(propriete_id: int) -> list[dict]:
+    """Récupère l'historique des modifications/suppressions pour une propriété.
+    Retourne les snapshots tarifs_historique joints avec le tarif courant."""
+    if not is_connected():
+        return []
+    try:
+        sb = get_supabase()
+        # On récupère d'abord les tarif_ids de la propriété (actifs + inactifs)
+        res_ids = sb.table(TABLE).select("id").eq("propriete_id", propriete_id).execute()
+        ids = [r["id"] for r in (res_ids.data or [])]
+        if not ids:
+            return []
+        res = (sb.table("tarifs_historique")
+                 .select("*")
+                 .in_("tarif_id", ids)
+                 .order("date_operation", desc=True)
+                 .execute())
+        return res.data or []
+    except Exception as e:
+        print(f"[TarifService] get_historique: {e}")
         return []
 
 
@@ -48,14 +75,49 @@ def save_tarif(data: dict) -> tuple[bool, str]:
         return False, msg
 
 
-def delete_tarif(tarif_id: int) -> bool:
+def delete_tarif(tarif_id: int, motif: str = "") -> bool:
+    """Soft delete : marque actif=false, garde la ligne en base pour historique.
+    Le trigger tarifs_historique copie automatiquement l'état avant modif."""
+    if not is_connected():
+        return False
+    try:
+        get_supabase().table(TABLE).update({
+            "actif": False,
+            "date_desactivation": "now()",
+            "motif_desactivation": motif or None,
+        }).eq("id", tarif_id).execute()
+        return True
+    except Exception as e:
+        print(f"[TarifService] delete (soft): {e}")
+        return False
+
+
+def restore_tarif(tarif_id: int) -> bool:
+    """Réactive un tarif précédemment soft-delete."""
+    if not is_connected():
+        return False
+    try:
+        get_supabase().table(TABLE).update({
+            "actif": True,
+            "date_desactivation": None,
+            "motif_desactivation": None,
+        }).eq("id", tarif_id).execute()
+        return True
+    except Exception as e:
+        print(f"[TarifService] restore: {e}")
+        return False
+
+
+def delete_tarif_definitif(tarif_id: int) -> bool:
+    """Suppression définitive (garde l'historique des snapshots antérieurs).
+    À utiliser avec précaution."""
     if not is_connected():
         return False
     try:
         get_supabase().table(TABLE).delete().eq("id", tarif_id).execute()
         return True
     except Exception as e:
-        print(f"[TarifService] delete: {e}")
+        print(f"[TarifService] hard delete: {e}")
         return False
 
 

@@ -7,7 +7,8 @@ import plotly.express as px
 import plotly.graph_objects as go
 from datetime import date, timedelta
 from services.tarif_service import (
-    get_tarifs, save_tarif, delete_tarif, calcul_prix, TARIFS_DEFAUT
+    get_tarifs, get_tarifs_historique, save_tarif,
+    delete_tarif, restore_tarif, calcul_prix, TARIFS_DEFAUT
 )
 from services.proprietes_service import (
     get_proprietes_dict, get_propriete_selectionnee, get_label, filter_df
@@ -163,6 +164,11 @@ def _show_config(prop_id: int, prop_nom: str, props: dict):
 
         st.divider()
 
+    # ═══════════════════════════════════════════════════════════════════
+    # HISTORIQUE DES TARIFS (soft-deleted + modifications)
+    # ═══════════════════════════════════════════════════════════════════
+    _show_historique_tarifs(prop_id, prop_nom)
+
     # ── Formulaire ajout ──────────────────────────────────────────────────
     with st.expander("➕ Ajouter une période tarifaire", expanded=not tarifs):
         annee_ref = date.today().year
@@ -209,6 +215,91 @@ def _show_config(prop_id: int, prop_nom: str, props: dict):
                     st.rerun()
                 else:
                     st.error(f"❌ Erreur lors de l'enregistrement : {msg}")
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# HISTORIQUE DES TARIFS
+# ─────────────────────────────────────────────────────────────────────────────
+
+def _show_historique_tarifs(prop_id: int, prop_nom: str) -> None:
+    """Affiche l'historique : tarifs désactivés + snapshots avant modifs.
+    Permet de restaurer un tarif supprimé."""
+    with st.expander("🕰️ Historique des tarifs", expanded=False):
+        st.caption("Les tarifs supprimés ou modifiés sont gardés ici. "
+                   "Tu peux réactiver un tarif retiré par erreur.")
+
+        # ─── Tarifs désactivés ─────────────────────────────────────────
+        tarifs_inactifs = [
+            t for t in get_tarifs(prop_id, inclure_inactifs=True)
+            if t.get("actif") is False
+        ]
+        st.markdown(f"#### 🚫 Tarifs désactivés ({len(tarifs_inactifs)})")
+        if not tarifs_inactifs:
+            st.info("Aucun tarif désactivé pour le moment.")
+        else:
+            for t in tarifs_inactifs:
+                nom_aff = t.get("nom") or t.get("nom_saison") or "(sans nom)"
+                col1, col2, col3, col4, col5 = st.columns([3, 2.5, 1.8, 1.8, 1.2])
+                col1.markdown(
+                    f"<span style='background:{t.get('couleur','#BDBDBD')};padding:3px 10px;"
+                    f"border-radius:12px;font-size:13px;opacity:0.7;"
+                    f"text-decoration:line-through'>{nom_aff}</span>",
+                    unsafe_allow_html=True,
+                )
+                col2.write(f"📅 {t['date_debut']} → {t['date_fin']}")
+                col3.write(f"🌙 {float(t.get('prix_nuit') or 0):.0f} €")
+                col4.write(f"🧹 {float(t.get('prix_menage') or 0):.0f} €")
+                if col5.button("♻️ Restaurer", key=f"restore_{t['id']}",
+                               help="Réactiver ce tarif"):
+                    if restore_tarif(t["id"]):
+                        st.success(f"✅ Tarif '{nom_aff}' restauré.")
+                        st.rerun()
+                    else:
+                        st.error("Restauration impossible.")
+
+        st.divider()
+
+        # ─── Journal des modifications ─────────────────────────────────
+        historique = get_tarifs_historique(prop_id)
+        st.markdown(f"#### 📜 Journal des modifications ({len(historique)})")
+
+        if not historique:
+            st.info("Aucune modification enregistrée pour le moment. "
+                    "Chaque changement de tarif sera tracé ici.")
+        else:
+            rows = []
+            for h in historique:
+                op_label = {"UPDATE": "✏️ Modifié",
+                            "DELETE": "🗑️ Supprimé",
+                            "RESTORE": "♻️ Restauré"}.get(h.get("operation"), h.get("operation"))
+                rows.append({
+                    "Date": h.get("date_operation", "")[:19].replace("T", " "),
+                    "Opération": op_label,
+                    "Période": h.get("nom") or h.get("nom_saison") or "",
+                    "Début": h.get("date_debut"),
+                    "Fin": h.get("date_fin"),
+                    "Prix net / nuit": float(h.get("prix_nuit") or 0),
+                    "Frais ménage": float(h.get("prix_menage") or 0),
+                    "Tarif id": h.get("tarif_id"),
+                })
+            df_hist = pd.DataFrame(rows)
+            st.dataframe(
+                df_hist, use_container_width=True, hide_index=True,
+                column_config={
+                    "Prix net / nuit": st.column_config.NumberColumn(format="%.2f €"),
+                    "Frais ménage":    st.column_config.NumberColumn(format="%.2f €"),
+                    "Début":           st.column_config.DateColumn(format="DD/MM/YYYY"),
+                    "Fin":             st.column_config.DateColumn(format="DD/MM/YYYY"),
+                },
+            )
+
+            csv_hist = df_hist.to_csv(index=False, sep=";").encode("utf-8-sig")
+            st.download_button(
+                "📥 Exporter l'historique en CSV",
+                data=csv_hist,
+                file_name=f"historique_tarifs_{prop_nom.replace(' ', '_')}.csv",
+                mime="text/csv",
+            )
 
 
 # ─────────────────────────────────────────────────────────────────────────────
